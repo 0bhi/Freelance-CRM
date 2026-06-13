@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PipelineStage {
+  NEW_LEAD
+  CONTACTED
+  PROPOSAL_SENT
+  WON
+  ACTIVE
+  WAITING_ON_CLIENT
+  INVOICED
+  PAID
+  CLOSED
+}
+
+enum LeadSource {
+  LINKEDIN
+  INSTAGRAM
+  EMAIL
+  REFERRAL
+  OTHER
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+}
+
+enum PaymentProvider {
+  STRIPE
+  RAZORPAY
+}
+
+enum EmailType {
+  INVOICE_SENT
+  PAYMENT_REMINDER
+  PAYMENT_ESCALATION
+  PROPOSAL_FOLLOWUP
+}
+
+enum EscalationLevel {
+  NONE
+  GENTLE
+  FIRM
+  FINAL
+}
+
+model Client {
+  id                    String        @id @default(cuid())
+  name                  String
+  email                 String?
+  phone                 String?
+  service               String?
+  source                LeadSource?
+  expectedValue         Decimal?      @db.Decimal(12, 2)
+  stage                 PipelineStage @default(NEW_LEAD)
+  notes                 String?
+  projectDeadline       DateTime?
+  nextFollowUp          DateTime?
+  followUpCadenceDays   Int           @default(5)
+  googleFollowUpEventId String?
+  googleDeadlineEventId String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  invoices              Invoice[]
+  emailLogs             EmailLog[]
+}
+
+model Invoice {
+  id                    String           @id @default(cuid())
+  clientId              String
+  client                Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  amount                Decimal          @db.Decimal(12, 2)
+  currency              String           @default("INR")
+  dueDate               DateTime
+  status                InvoiceStatus    @default(PENDING)
+  paidAt                DateTime?
+  notes                 String?
+  paymentProvider       PaymentProvider?
+  paymentLinkUrl        String?
+  stripePaymentLinkId   String?
+  razorpayPaymentLinkId String?
+  escalationLevel       EscalationLevel  @default(NONE)
+  lastReminderAt        DateTime?
+  remindersSent         Int              @default(0)
+  googleDueEventId      String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  emailLogs             EmailLog[]
+}
+
+model EmailLog {
+  id                String    @id @default(cuid())
+  clientId          String?
+  client            Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  invoiceId         String?
+  invoice           Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  type              EmailType
+  to                String
+  subject           String
+  providerMessageId String?
+  sentAt            DateTime  @default(now())
+}
+
+model AppSettings {
+  id                     String    @id @default("default")
+  googleRefreshToken     String?
+  googleCalendarId       String    @default("primary")
+  googleConnectedAt      DateTime?
+  updatedAt              DateTime  @updatedAt
+}
